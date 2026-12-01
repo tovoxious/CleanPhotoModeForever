@@ -2,6 +2,8 @@
 
 A World of Warcraft: **Forever** addon (client 1.60.x, Interface 16001) for clean screenshots.
 
+**Download:** [Clean Photo Mode Forever on CurseForge](https://www.curseforge.com/wow/addons/clean-photo-mode-forever) (the CurseForge app installs and updates it for you), or grab the zip from the [latest release](https://github.com/tovoxious/CleanPhotoModeForever/releases/latest).
+
 Press **Toggle User Interface** (`Alt-Z` by default). Along with the normal UI, Clean Photo Mode Forever hides everything the game still draws on top of the world. Press it again and every setting goes back exactly the way you had it.
 
 ## What gets hidden
@@ -20,6 +22,8 @@ Each group can be switched off in the options. All are on by default.
 | Other addon frames in the game world | Anything an addon attached to the 3D world instead of the normal UI |
 
 ## Install
+
+The easiest way is the [CurseForge page](https://www.curseforge.com/wow/addons/clean-photo-mode-forever): install it with the CurseForge app and it stays up to date. To install by hand:
 
 1. Download `CleanPhotoModeForever-vX.Y.Z.zip` from the [latest release](https://github.com/tovoxious/CleanPhotoModeForever/releases/latest).
 2. Extract it into `World of Warcraft\_forever_\Interface\AddOns\`. You should end up with `AddOns\CleanPhotoModeForever\CleanPhotoModeForever.toc`.
