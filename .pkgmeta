@@ -1,0 +1,6 @@
+# CurseForge automatic packaging (runs when a tag is pushed to GitHub).
+# The folder inside the zip must match the .toc name or WoW won't load it.
+package-as: CleanPhotoModeForever
+
+# Show CHANGELOG.md on CurseForge instead of a list of commit messages.
+manual-changelog: CHANGELOG.md
