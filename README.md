@@ -28,12 +28,14 @@ Each group can be switched off in the options. All are on by default.
 | Option | Default | What it does |
 | --- | --- | --- |
 | Better screenshot files | On | Saves screenshots at JPEG quality 10 of 10 while the UI is hidden (the game's default is 3). The files are larger. |
-| Boost graphics for photos | Off | Raises render scale up to 200%, plus any quality setting that's below its maximum, until the UI is back |
+| Boost graphics for photos | Off | Raises any quality setting that's below its maximum, and render scale as far as the game allows, until the UI is back |
 
 About the graphics boost:
 
 - It only runs when **you** hide the UI with your Toggle User Interface key, and never in combat, because switching can cause a short pause.
-- Expect a lower frame rate while the UI is hidden, so it's best with a strong graphics card. On screens wider than 4K the render scale stops below 200%.
+- The lower your usual graphics settings are, the bigger the difference. If they're already at the top, there's little or nothing to raise.
+- The game decides how high render scale can go. On some PCs that's 100% (your screen's own resolution). The addon itself never asks for more than 200%, or for quite that much on screens wider than 4K.
+- Expect a lower frame rate while the UI is hidden, so it's best with a strong graphics card.
 - Give the game a moment to load the extra detail before you take the shot.
 - It only raises settings. Anything already at its maximum is left alone.
 - Not sure it ran? `/cpm status` tells you what the last boost did, or why it was skipped.
