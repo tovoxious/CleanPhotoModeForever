@@ -6,6 +6,8 @@ A World of Warcraft: **Forever** addon (client 1.60.x, Interface 16001) for clea
 
 Press **Toggle User Interface** (`Alt-Z` by default). Along with the normal UI, Clean Photo Mode Forever hides everything the game still draws on top of the world. Press it again and every setting goes back exactly the way you had it.
 
+It can also save sharper screenshot files and boost your graphics while you take the photo.
+
 ## What gets hidden
 
 Each group can be switched off in the options. All are on by default.
@@ -17,9 +19,24 @@ Each group can be switched off in the options. All are on by default.
 | Chat bubbles | Say, yell, party and raid bubbles, including the ones already on screen |
 | Floating combat text | Damage, healing, periodic and pet numbers over targets, your own combat text, threat floaters |
 | Soft-target icons | Interact, game object, enemy and friend icons (the interact key itself keeps working) |
-| Ground circles and character highlights | Quest unit circles, the find-yourself highlight, the obstructed-character silhouette, the motion sickness focal circle |
+| Ground circles and highlights | Quest unit circles, the find-yourself highlight, the obstructed-character silhouette, the motion sickness focal circle |
 | Outlines and loot sparkles | Mouseover and target outlines, sparkles on lootable objects |
-| Other addon frames in the game world | Anything an addon attached to the 3D world instead of the normal UI |
+| Other addon frames in the world | Anything an addon attached to the 3D world instead of the normal UI |
+
+## Better photos
+
+| Option | Default | What it does |
+| --- | --- | --- |
+| Better screenshot files | On | Saves screenshots at JPEG quality 10 of 10 while the UI is hidden (the game's default is 3). The files are larger. |
+| Boost graphics for photos | Off | Raises render scale up to 200%, plus any quality setting that's below its maximum, until the UI is back |
+
+About the graphics boost:
+
+- It only runs when **you** hide the UI with your Toggle User Interface key, and never in combat, because switching can cause a short pause.
+- Expect a lower frame rate while the UI is hidden, so it's best with a strong graphics card. On screens wider than 4K the render scale stops below 200%.
+- Give the game a moment to load the extra detail before you take the shot.
+- It only raises settings. Anything already at its maximum is left alone.
+- Not sure it ran? `/cpm status` tells you what the last boost did, or why it was skipped.
 
 ## Install
 
@@ -42,20 +59,22 @@ git clone https://github.com/tovoxious/CleanPhotoModeForever.git
 - Hide the UI with your Toggle User Interface key. That's it.
 - Options: **Esc > Options > AddOns > Clean Photo Mode**, or type `/cpm`.
 - `/cpm restore` puts back anything still held by photo mode (there's also a button for this in the options).
-- `/cpm status` shows how many settings are currently held.
+- `/cpm status` shows how many settings are currently held, and what the last graphics boost did.
 - `/cleanphoto` works anywhere `/cpm` does.
 
 ## How your settings stay safe
 
 - Only settings that are currently **on** get turned off, and the original value of each one is recorded.
 - If you change one of them yourself while the UI is hidden (for example toggling enemy nameplates with `V`), your new choice is kept instead of being overwritten.
+- Graphics settings raised by the boost always go back to your own values when the UI returns.
 - Most things switch instantly, even in combat. A few settings the game locks during combat (like the personal resource display) catch up the moment combat ends.
 - If the game reloads, crashes or logs out while the UI is hidden, everything is restored automatically on your next login.
 
 ## Known limits
 
 - The selection circle under your target and the quest `!` / `?` markers above NPCs are part of the 3D scene. Addons can't hide them. Clear your target (`Esc`) before taking the shot.
-- Anything that hides the UI (cinematics, or addons like DialogueUI that hide it during conversations) also turns photo mode on. That's harmless: everything comes back with the UI.
+- Anything that hides the UI (cinematics, or addons like DialogueUI that hide it during conversations) also hides the extra clutter. That's harmless: everything comes back with the UI, and the graphics boost stays off.
+- If you've fine-tuned the engine by hand with `/console` commands (beyond the normal graphics options), leave the graphics boost off. Raising and restoring a graphics option can reset those hidden values.
 - Made for Forever. It hasn't been tested on Retail or Classic.
 
 ## License

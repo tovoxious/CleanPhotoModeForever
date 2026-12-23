@@ -17,6 +17,9 @@
 --  * Secure CVars cannot be changed in combat. They are queued and applied
 --    as soon as combat ends. Everything else applies instantly, in or out of
 --    combat. Frames are hidden with SetAlpha, which is allowed in combat.
+--  * The optional graphics boost only ever raises settings. It runs when the
+--    player presses the Toggle User Interface key out of combat, not when a
+--    cinematic or another addon hides the UI, because it can cause a hitch.
 
 local ADDON_NAME, ns = ...
 
@@ -38,6 +41,8 @@ ns.DEFAULTS = {
 	highlights = true,
 	outlines = true,
 	worldFrameAddons = true,
+	betterScreenshots = true,
+	graphicsBoost = false, -- costs frame rate, so players opt in
 }
 
 -- Option key -> list of { cvar, value while the UI is hidden }.
@@ -143,7 +148,31 @@ ns.GROUPS = {
 			{ "targetHighlightAlwaysShown", "0" },
 		},
 	},
+	{
+		key = "betterScreenshots",
+		cvars = {
+			{ "screenshotQuality", "10" }, -- 1 to 10, the game's default is 3
+		},
+	},
 }
+
+-- Graphics boost: the top value the game's own options offer for each quality
+-- setting. The names get a "graphics" or "raidGraphics" prefix.
+ns.BOOST_LEVELS = {
+	{ "ShadowQuality", 5 },
+	{ "LiquidDetail", 3 },
+	{ "SSAO", 4 },
+	{ "DepthEffects", 3 },
+	{ "ComputeEffects", 4 },
+	{ "TextureResolution", 2 },
+	{ "ViewDistance", 9 },
+	{ "EnvironmentDetail", 9 },
+	{ "GroundClutter", 9 },
+}
+-- Render scale stops at 200%, and lower on very wide screens so the game never
+-- has to draw more than 8K across.
+local MAX_RENDER_SCALE = 2
+local MAX_RENDER_WIDTH = 7680
 
 -- WorldFrame children that must stay visible even in photo mode.
 local KEEP_VISIBLE = {
@@ -156,6 +185,7 @@ local db -- CleanPhotoModeForeverDB, ready after ADDON_LOADED
 local uiHidden = false
 local retryAfterCombat = false
 local ticker
+local lastBoost -- what the graphics boost did last time, for /cpm status
 local faded = {} -- [frame] = alpha before we faded it
 local knownPlates = setmetatable({}, { __mode = "k" })
 
@@ -181,6 +211,15 @@ local function WriteCVar(name, value)
 	return ok and success ~= false
 end
 
+-- "2" and "2.000000" are the same setting.
+local function SameValue(a, b)
+	if a == b then
+		return true
+	end
+	local x, y = tonumber(a), tonumber(b)
+	return x ~= nil and y ~= nil and math.abs(x - y) < 0.001
+end
+
 local function HideCVar(name, hiddenValue)
 	if db.pending[name] then
 		return -- already ours
@@ -198,9 +237,12 @@ local function HideCVar(name, hiddenValue)
 	end
 end
 
-local function RestoreCVar(name, entry)
+-- Graphics settings can't be changed by hand while the UI is hidden, so when
+-- the UI comes back (force) they always return to the original value, even if
+-- the game adjusted the boosted value in the meantime.
+local function RestoreCVar(name, entry, force)
 	local current, isSecure = ReadCVar(name)
-	if current ~= nil and current == entry.hidden then
+	if current ~= nil and (SameValue(current, entry.hidden) or (force and entry.boost)) then
 		if isSecure and InCombatLockdown() then
 			retryAfterCombat = true
 			return -- keep the entry, try again after combat
@@ -222,10 +264,10 @@ local function ApplyHiddenCVars()
 	end
 end
 
-local function RestoreAllCVars()
+local function RestoreAllCVars(force)
 	-- Clearing fields of the table being traversed is allowed in Lua.
 	for name, entry in pairs(db.pending) do
-		RestoreCVar(name, entry)
+		RestoreCVar(name, entry, force)
 	end
 end
 
@@ -235,6 +277,117 @@ local function CountPending()
 		n = n + 1
 	end
 	return n
+end
+
+----------------------------------------------------------------------------
+-- Graphics boost
+----------------------------------------------------------------------------
+
+-- True while the player is holding the key bound to Toggle User Interface,
+-- which is the case at the moment that key hides the UI.
+local function ToggleKeyIsDown()
+	for _, binding in ipairs({ GetBindingKey("TOGGLEUI") }) do
+		local key = binding:match("[^%-]+$") or "-" -- drop ALT-, CTRL-, SHIFT-
+		local button = key:match("^BUTTON(%d+)$")
+		if button then
+			if IsMouseButtonDown("Button" .. button) then
+				return true
+			end
+		elseif IsKeyDown(key) then
+			return true
+		end
+	end
+	return false
+end
+
+local function SetBoostCVar(name, value)
+	if db.pending[name] then
+		return false
+	end
+	local current, isSecure, locked = ReadCVar(name)
+	if current == nil or locked or isSecure or SameValue(current, value) then
+		return false
+	end
+	if not WriteCVar(name, tostring(value)) then
+		return false
+	end
+	-- Record what the game accepted, which can be lower than what we asked for.
+	local accepted = ReadCVar(name)
+	if SameValue(accepted, current) then
+		return false
+	end
+	db.pending[name] = { original = current, hidden = accepted, boost = true }
+	return true
+end
+
+local function RaiseLevel(name, top, raid)
+	local current = tonumber((ReadCVar(name)))
+	if not current then
+		return false
+	end
+	for level = top, current + 1, -1 do
+		local ok, problem = pcall(IsGraphicsSettingValueSupported, name, level, raid)
+		if ok and (problem == nil or problem == 0) then
+			return SetBoostCVar(name, level)
+		end
+	end
+	return false
+end
+
+local function RaiseRenderScale()
+	local current = tonumber((ReadCVar("RenderScale")))
+	local width = GetPhysicalScreenSize()
+	if not current or not width or width <= 0 then
+		return false
+	end
+	local scale = math.min(GetMaxRenderScale() or 1, MAX_RENDER_SCALE, MAX_RENDER_WIDTH / width)
+	scale = math.floor(scale * 100) / 100
+	if scale <= current then
+		return false
+	end
+	SetBoostCVar("DynamicRenderScale", 0) -- would lower the scale again to save frame rate
+	return SetBoostCVar("RenderScale", scale)
+end
+
+local function ApplyBoost()
+	if not db.options.graphicsBoost then
+		lastBoost = nil
+		return
+	elseif InCombatLockdown() then
+		lastBoost = "skipped, you were in combat"
+		return
+	elseif not ToggleKeyIsDown() then
+		lastBoost = "skipped, something other than your Toggle User Interface key hid the UI"
+		return
+	end
+
+	local raised = RaiseRenderScale() and 1 or 0
+	local levels = { unpack(ns.BOOST_LEVELS) }
+	local lighting = C_VideoOptions.IsSecondaryLightingSupported()
+	levels[#levels + 1] = { "ParticleDensity", lighting and 4 or 5 }
+	if lighting then
+		levels[#levels + 1] = { "LightMode", 3 }
+	end
+	if C_VideoOptions.IsPBRWaterSupported() then
+		levels[#levels + 1] = { "PBRLiquidDetail", 2 }
+	end
+	-- With separate raid settings on, the game picks between the two sets by
+	-- itself, so raise both.
+	local useRaid = ReadCVar("RAIDsettingsEnabled") == "1"
+	for _, level in ipairs(levels) do
+		if RaiseLevel("graphics" .. level[1], level[2], false) then
+			raised = raised + 1
+		end
+		if useRaid and RaiseLevel("raidGraphics" .. level[1], level[2], true) then
+			raised = raised + 1
+		end
+	end
+	if raised == 0 then
+		lastBoost = "nothing to raise, your graphics were already at the top"
+	else
+		lastBoost = ("raised %d setting%s, render scale %d%%"):format(
+			raised, raised == 1 and "" or "s", (tonumber((ReadCVar("RenderScale"))) or 1) * 100 + 0.5)
+	end
 end
 
 ----------------------------------------------------------------------------
@@ -344,6 +497,7 @@ local function OnUIHidden()
 	retryAfterCombat = false
 	ApplyHiddenCVars()
 	RefreshFades()
+	ApplyBoost()
 	if not ticker then
 		ticker = C_Timer.NewTicker(TICK_SECONDS, RefreshFades)
 	end
@@ -360,7 +514,7 @@ local function OnUIShown()
 		ticker = nil
 	end
 	UnfadeAll()
-	RestoreAllCVars()
+	RestoreAllCVars(true)
 end
 
 -- Any child of UIParent gets OnHide/OnShow when UIParent itself is hidden or
@@ -378,14 +532,14 @@ local function RecoverLeftovers()
 	RestoreAllCVars()
 	local restored = count - CountPending()
 	if restored > 0 then
-		ns.Print(("restored %d setting%s left hidden by the last session."):format(restored, restored == 1 and "" or "s"))
+		ns.Print(("restored %d setting%s left over from the last session."):format(restored, restored == 1 and "" or "s"))
 	end
 end
 
 function ns.ForceRestore()
 	UnfadeAll()
 	local count = CountPending()
-	RestoreAllCVars()
+	RestoreAllCVars(true)
 	ns.Print(("restored %d setting%s."):format(count, count == 1 and "" or "s"))
 	if next(db.pending) then
 		ns.Print("some settings can't change in combat; they will be restored when combat ends.")
@@ -479,6 +633,9 @@ SlashCmdList.CLEANPHOTOMODE = function(msg)
 		ns.ForceRestore()
 	elseif msg == "status" then
 		ns.Print(("%d setting%s currently held by photo mode."):format(CountPending(), CountPending() == 1 and "" or "s"))
+		if db.options.graphicsBoost then
+			ns.Print("last graphics boost: " .. (lastBoost or "none yet this session") .. ".")
+		end
 	elseif msg == "help" then
 		ns.Print("/cpm opens the options. /cpm restore puts back anything still hidden. /cpm status shows what is held.")
 	else

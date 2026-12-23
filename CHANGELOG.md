@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.1.0
+
+- New option, **Better screenshot files** (on by default): screenshots taken while the UI is hidden are saved at the highest JPEG quality instead of the game's default. The files are larger.
+- New option, **Boost graphics for photos** (off by default): raises render scale up to 200%, plus any quality setting below its maximum, while the UI is hidden. It only runs when you press your Toggle User Interface key out of combat, and your own graphics settings come back with the UI.
+- `/cpm status` also says what the last graphics boost did.
+- The options page now has two columns.
+
 ## v1.0.0
 
 - First release for WoW: Forever (Interface 16001).
